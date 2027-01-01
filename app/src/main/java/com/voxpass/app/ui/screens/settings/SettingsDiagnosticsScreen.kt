@@ -133,6 +133,28 @@ fun SettingsDiagnosticsScreen(
                     }
                 }
 
+                if (settings.routingMode == RoutingMode.HARDWARE_LOOPBACK) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Using processed audio in another app", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "This mode sends processed audio to a physical output; Android does not automatically turn that output into Roblox's microphone. A compatible external audio interface or mixer with loopback is required. Route VoxPass output into that hardware, then select its microphone/input in Android and Roblox. Compatibility depends on the hardware and phone.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "Use headphones and keep speaker monitoring off to avoid feedback. If Roblox still shows the built-in microphone, the route is not working.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 if (settings.routingMode == RoutingMode.ROOT_VIRTUAL_MIC_IPC) {
                     val root = state.rootBridgeStatus
                     Surface(

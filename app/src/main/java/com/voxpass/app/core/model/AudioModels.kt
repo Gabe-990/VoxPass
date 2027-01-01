@@ -6,21 +6,21 @@ import kotlinx.serialization.Serializable
 enum class RoutingMode(val nativeValue: Int, val label: String, val shortLabel: String, val summary: String) {
     HARDWARE_LOOPBACK(
         0,
-        "Hardware / Loopback Passthrough",
-        "Loopback",
-        "Non-root: routes processed mic to USB-C interface, TRRS loopback, BT SCO, or wired headset."
+        "External Audio Output",
+        "Hardware",
+        "Processes the microphone and sends audio to a physical output. To feed another app, compatible external loopback/mixer hardware and Android input selection are required; this mode alone does not replace the microphone."
     ),
     ROOT_VIRTUAL_MIC_IPC(
         1,
-        "System-Wide Virtual Mic Bridge (Root)",
-        "Root HAL",
-        "Writes PCM to ashmem/memfd ring buffer on @voxpass_vmic_ipc for Magisk/Audio HAL hooks."
+        "Root Virtual-Mic IPC (Developer Prototype)",
+        "Root Prototype",
+        "Experimental PCM IPC endpoint only. The companion HAL consumer is a stub; this is not a working system-wide microphone and is not verified with Roblox."
     ),
     SIDETONE_MONITOR(
         2,
         "Live Sidetone / Monitor",
         "Monitor",
-        "Direct headphone playback to audition filters & noise reduction in real time."
+        "Plays processed audio for monitoring. It does not send processed audio to another app's microphone."
     )
 }
 
