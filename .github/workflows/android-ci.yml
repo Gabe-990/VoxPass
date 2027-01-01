@@ -178,18 +178,18 @@ jobs:
           path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
 
-      - name: Publish public VoxPass 1.0.1 release
+      - name: Publish public VoxPass 1.0.2 release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
+          tag_name: v1.0.2
           target_commitish: ${{ github.sha }}
-          name: VoxPass 1.0.1
+          name: VoxPass 1.0.2
           prerelease: false
           make_latest: true
           fail_on_unmatched_files: true
           body: |
-            Public VoxPass 1.0.1 release built from commit `${{ github.sha }}`.
+            Public VoxPass 1.0.2 release built from commit `${{ github.sha }}`.
 
             - **APK type:** Installable Android debug build using the standard Android debug signing configuration with v1, v2, and v3 APK signatures. This is not a production-key-signed or Google Play release.
             - **ABIs:** `arm64-v8a`, `armeabi-v7a` (native linker configured for 16 KB page-size compatibility)
