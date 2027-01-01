@@ -1,0 +1,6 @@
+id=voxpass_hal_bridge
+name=VoxPass Virtual Mic HAL Bridge (Stub)
+version=v1.0.0
+versionCode=100
+author=VoxPass Contributors
+description=Companion Magisk module stub documenting how a rooted device's custom Audio HAL can consume VoxPass Mode 2 shared-memory PCM via abstract Unix socket SCM_RIGHTS.

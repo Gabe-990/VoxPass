@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">VoxPass</string>
+    <string name="notif_channel_name">VoxPass Audio Engine</string>
+    <string name="notif_channel_desc">Keeps real-time voice passthrough and floating overlay running across apps.</string>
+    <string name="notif_title_active">VoxPass Active</string>
+    <string name="notif_title_bypassed">VoxPass Bypassed (Raw Mic)</string>
+    <string name="notif_title_muted">VoxPass Muted</string>
+    <string name="notif_action_bypass">Bypass</string>
+    <string name="notif_action_resume">Resume Filter</string>
+    <string name="notif_action_overlay">Overlay</string>
+    <string name="notif_action_stop">Stop</string>
+</resources>
