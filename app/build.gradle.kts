@@ -12,7 +12,7 @@ plugins {
 android {
     namespace = "com.voxpass.app"
     compileSdk = 37
-    ndkVersion = "28.2.13676358"
+    ndkVersion = providers.gradleProperty("android.ndkVersion").orElse("28.2.13676358").get()
 
     defaultConfig {
         applicationId = "com.voxpass.app"

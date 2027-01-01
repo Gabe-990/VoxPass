@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Temurin JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -40,14 +40,49 @@ jobs:
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" \
-            "platforms;android-${COMPILE_SDK_LEVEL}" \
-            "build-tools;${BUILD_TOOLS_VERSION}" \
-            "ndk;${NDK_VERSION}" \
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          set -o pipefail
+          AVAIL="$RUNNER_TEMP/sdk-list.txt"
+          "$SDKMANAGER" --list > "$AVAIL" 2>&1 || true
+          grep -E "platforms;android-37|build-tools;3[67]\.|ndk;28\.|cmake;3\.22" "$AVAIL" || true
+
+          PLATFORM_PKG="platforms;android-37.0"
+          if grep -q "platforms;android-37 " "$AVAIL"; then
+            PLATFORM_PKG="platforms;android-37"
+          elif grep -q "platforms;android-37.0" "$AVAIL"; then
+            PLATFORM_PKG="platforms;android-37.0"
+          fi
+
+          NDK_PKG="ndk;${NDK_VERSION}"
+          if ! grep -q "$NDK_PKG" "$AVAIL"; then
+            ALT_NDK=$(grep -oE "ndk;28\.[0-9]+\.[0-9]+" "$AVAIL" | sort -V | tail -n 1 || true)
+            if [ -n "$ALT_NDK" ]; then NDK_PKG="$ALT_NDK"; fi
+          fi
+
+          BT_PKG="build-tools;${BUILD_TOOLS_VERSION}"
+          if ! grep -q "$BT_PKG" "$AVAIL"; then
+            ALT_BT=$(grep -oE "build-tools;3[67]\.[0-9]+\.[0-9]+" "$AVAIL" | sort -V | tail -n 1 || true)
+            if [ -n "$ALT_BT" ]; then BT_PKG="$ALT_BT"; fi
+          fi
+
+          echo "Installing: platform-tools $PLATFORM_PKG $BT_PKG $NDK_PKG cmake;${CMAKE_VERSION}"
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "$PLATFORM_PKG" \
+            "$BT_PKG" \
+            "$NDK_PKG" \
             "cmake;${CMAKE_VERSION}"
+
+          if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" "$SDK_ROOT/platforms/android-37"
+          fi
+
+          INSTALLED_NDK="${NDK_PKG#ndk;}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/${INSTALLED_NDK}" >> "$GITHUB_ENV"
+          echo "VOXPASS_NDK_VERSION=${INSTALLED_NDK}" >> "$GITHUB_ENV"
+          echo "INSTALLED_NDK=${INSTALLED_NDK} PLATFORM=${PLATFORM_PKG} BT=${BT_PKG}"
 
       - name: Cache RNNoise model tarball
         uses: actions/cache@v4
@@ -61,13 +96,13 @@ jobs:
           gradle-version: "8.13"
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --stacktrace
+        run: gradle testDebugUnitTest --stacktrace -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION"
 
       - name: Run Android Lint
-        run: gradle lintDebug --stacktrace
+        run: gradle lintDebug --stacktrace -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION"
 
       - name: Assemble Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --stacktrace -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION"
 
       - name: Stage VoxPass-debug.apk
         run: |
