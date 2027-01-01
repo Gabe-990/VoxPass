@@ -2,7 +2,7 @@
 
 VoxPass is an offline Android voice-processing and audio-monitoring app. It uses a native C++20 DSP pipeline with Google Oboe, RNNoise, Signalsmith Stretch, and a Material 3 Expressive floating controller.
 
-**Current public release:** [VoxPass 1.0.1 APK](https://github.com/Gabe-990/VoxPass/releases/latest/download/VoxPass-debug.apk). The changes on this branch are not yet released.
+**Current public release:** [VoxPass 1.0.2 APK](https://github.com/Gabe-990/VoxPass/releases/latest/download/VoxPass-debug.apk). The 1.0.2 changes are prepared for release; see the GitHub release page for build status.
 
 > **Build type:** The public APK is an installable Android **debug build**, signed with the standard Android debug signing configuration. It is not a production-key-signed or Google Play release.
 
@@ -68,7 +68,7 @@ gradle testDebugUnitTest lintDebug assembleDebug -Pandroid.ndkVersion=28.2.13676
 ```
 
 - Application ID: `com.voxpass.app`
-- Public release: `1.0.1` (versionCode `2`)
+- Public release: `1.0.2` (versionCode `2`)
 - Minimum SDK: API 29 (Android 10)
 - Target SDK: API 36 (Android 16)
 - Compile SDK: API 37
