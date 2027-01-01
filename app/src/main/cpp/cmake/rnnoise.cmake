@@ -15,11 +15,17 @@ endif()
 file(MAKE_DIRECTORY "${VOXPASS_NATIVE_CACHE_DIR}")
 set(RNNOISE_MODEL_ARCHIVE "${VOXPASS_NATIVE_CACHE_DIR}/${RNNOISE_MODEL_FILENAME}")
 
+# RNNoise v0.2 plus the upstream post-release compile fix for ARM NEON,
+# scalar, and x86 targets. This commit removes RNNoise's invalid Opus-only
+# os_support.h dependency and uses RNNOISE's own RNN_CLEAR macro.
+set(RNNOISE_UPSTREAM_COMMIT "372f7b4b76cde4ca1ec4605353dd17898a99de38")
+
 FetchContent_Declare(
     rnnoise_upstream
     GIT_REPOSITORY https://github.com/xiph/rnnoise.git
-    GIT_TAG        v0.2
-    GIT_SHALLOW    TRUE
+    GIT_TAG        ${RNNOISE_UPSTREAM_COMMIT}
+    # A raw commit SHA is not guaranteed to be fetchable with a shallow clone.
+    GIT_SHALLOW    FALSE
 )
 
 FetchContent_GetProperties(rnnoise_upstream)
