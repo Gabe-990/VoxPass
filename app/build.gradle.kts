@@ -17,8 +17,8 @@ android {
         applicationId = "com.voxpass.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -34,6 +34,16 @@ android {
                 )
                 cppFlags += listOf("-std=c++20")
             }
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // Include the legacy JAR signature for OEM installers with older
+            // package-verification implementations, alongside modern schemes.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
@@ -67,7 +77,7 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
