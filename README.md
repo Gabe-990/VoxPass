@@ -1,67 +1,78 @@
-# VoxPass
+# VoxPass 1.0.0
 
-**VoxPass** is a 100% offline, ultra-low-latency Android real-time voice filter and noise-reduction passthrough utility with a Material 3 Expressive floating overlay controller.
+VoxPass is an offline Android voice-processing and audio-monitoring app. It uses a native C++20 DSP pipeline with Google Oboe, RNNoise, Signalsmith Stretch, and a Material 3 Expressive floating controller.
 
-Microphone audio flows directly through a lock-free native **C++20 DSP chain** powered by **Google Oboe** (`AAudio` / `OpenSL ES`), **RNNoise v0.2** (neural noise reduction compiled statically), and **Signalsmith Stretch** (pitch & independent formant shifting). Zero cloud calls, zero accounts, zero telemetry, zero recording overhead.
+**Public download:** [VoxPass 1.0.0 APK](https://github.com/Gabe-990/VoxPass/releases/latest/download/VoxPass-debug.apk)
 
----
+> **Build type:** The public APK is an installable Android **debug build**, signed with the standard Android debug signing configuration. It is not a production-key-signed or Google Play release.
 
-## Audio Routing Modes (Honest Platform Boundaries)
+## Audio routing and real platform limits
 
-Unrooted Android does **not** expose a public API to inject a virtual microphone into arbitrary third-party apps. VoxPass implements three honest, selectable backends via `AudioRoutingBackend`:
+Unrooted Android does not provide a public API for an ordinary app to replace the microphone input of arbitrary third-party apps. The three VoxPass modes therefore have different scopes:
 
-1. **Mode 1 — Hardware / Loopback Passthrough (Non-Root):** Captures your mic via Oboe Low-Latency Exclusive mode (fallback to Shared), runs the C++ DSP chain, and outputs processed PCM directly to a selected output device (USB-C audio interface, TRRS loopback adapter, Bluetooth SCO/A2DP device, or wired headset).
-2. **Mode 2 — System-Wide Virtual Mic Bridge (Root / Magisk / Audio HAL Hook Ready):** Writes processed PCM lock-free into a shared-memory ring buffer (`ashmem` / `memfd_create`) served over an abstract Unix domain socket (`\0voxpass_vmic_ipc`) using `SCM_RIGHTS` FD passing. Includes the companion module stub in [`root-hal-bridge/`](root-hal-bridge/README.md).
-3. **Mode 3 — Live Sidetone / Monitor Mode:** Instant local playback to headphones so you can audition filters and noise reduction before going live.
+1. **Mode 1 — Hardware / loopback output:** Captures the device microphone through Oboe, processes it, and writes the result to the selected physical output device. It does not itself inject audio into another app's microphone; external hardware routing may be required for that use case.
+2. **Mode 2 — Root / Audio HAL IPC prototype:** Publishes processed PCM through a shared-memory ring buffer and the `@voxpass_vmic_ipc` Unix socket using `SCM_RIGHTS`. The companion in `root-hal-bridge/` is a protocol/reference stub, not a ready-made universal Magisk or Audio HAL patch. Device-specific privileged integration is required.
+3. **Mode 3 — Sidetone / monitor:** Plays the processed signal to a selected output so it can be monitored, preferably with headphones.
 
----
-
-## Signal Chain (Lock-Free Audio Thread)
+## DSP pipeline
 
 ```text
-Mic -> Input Gain -> HPF (Bypass/60/80/120 Hz) -> Noise Gate -> RNNoise v0.2 (48 kHz / 480-sample + VAD)
-    -> [5 ms Crossfade Bypass] Pitch & Formant (Signalsmith Stretch) -> 3-Band EQ (100 Hz / 1.5 kHz / 6 kHz)
-    -> Texture (Ring Mod -> Radio Bandpass + Grit -> Megaphone Sat -> Echo)
-    -> Split-Band De-Esser -> Soft-Knee Limiter (-1 dB ceiling)
-    -> Dry/Wet Mixer -> [5 ms Crossfade Mute] -> Output Router
+Mic -> Input Gain -> HPF -> Noise Gate -> RNNoise (48 kHz / 480-sample frames + VAD)
+    -> Pitch & Formant -> 3-Band EQ -> Texture Effects -> De-Esser
+    -> Limiter -> Dry/Wet Mix -> Mute / Bypass Crossfades -> Output
 ```
 
-- Zero heap allocations (`new`/`malloc`), zero mutex locks, zero JNI callbacks, and zero disk I/O inside `onAudioReady()`.
-- Neutral Pitch/Formant and NR=Off cleanly bypass their framing/STFT buffers for minimal hardware round-trip latency.
+The DSP stages and preallocated audio buffers are prepared outside the Oboe callback. Stream latency and xRun telemetry are sampled from the foreground-service polling path, not from the real-time audio callback.
 
----
+## Offline operation and permissions
 
-## Permissions
+The Android manifest does not request `INTERNET`; microphone processing is on-device and the app does not require a cloud account or cloud AI service.
 
 | Permission | Purpose |
 | :--- | :--- |
-| `RECORD_AUDIO` | Real-time microphone capture |
-| `FOREGROUND_SERVICE_MICROPHONE` / `SPECIAL_USE` | Keeps DSP engine & floating overlay alive while using other apps (Android 14–16 compliant) |
-| `SYSTEM_ALERT_WINDOW` | Floating "Display Over Other Apps" quick-control pill & card |
-| `POST_NOTIFICATIONS` | Persistent engine controls & quick restore shortcut |
-| `BLUETOOTH_CONNECT` | Selecting Bluetooth SCO/headset input & output routes |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Prevents Doze from throttling background audio |
-| `PACKAGE_USAGE_STATS` *(Optional)* | Opt-in per-app overlay auto-show trigger |
+| `RECORD_AUDIO` | Local microphone capture |
+| `FOREGROUND_SERVICE_MICROPHONE` / `SPECIAL_USE` | Keeps the audio engine and overlay service running where Android permits |
+| `SYSTEM_ALERT_WINDOW` | Optional floating quick-control overlay |
+| `POST_NOTIFICATIONS` | Foreground-service notification and controls |
+| `BLUETOOTH_CONNECT` | Bluetooth audio-device discovery and routing |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Optional exemption to reduce background throttling |
+| `PACKAGE_USAGE_STATS` | Optional per-app overlay auto-show trigger |
 
----
+Grant only the permissions needed for the features you use. Android may restrict microphone foreground services when started from the background, and device manufacturers can apply additional battery or audio-routing restrictions.
 
-## Downloading the APK (Cloud-Built via GitHub Actions)
+## Install
 
-All Android, Kotlin, C++ NDK, CMake, Lint, and unit test builds run remotely on GitHub Actions (`ubuntu-latest`) using `gradle/actions/setup-gradle@v4` (no local Gradle wrapper required).
+1. Open the [latest public GitHub release](https://github.com/Gabe-990/VoxPass/releases/latest).
+2. Download `VoxPass-debug.apk` on the Android device.
+3. Open the APK and follow Android's install prompt. Android may ask you to allow installs from the app used to open the file.
+4. Grant microphone permission when using audio processing. Grant overlay permission only when enabling the floating controller.
 
-1. Open the repository's **Releases** page and select **`latest-debug`** (Pre-Release).
-2. Tap **`VoxPass-debug.apk`** on your phone to download and install.
-3. Or open **Actions → VoxPass Android CI** to download the `VoxPass-debug` workflow artifact (retained 14 days).
+## CI verification
 
----
+The GitHub Actions workflow runs:
 
-## Building Locally (Optional)
+- `testDebugUnitTest` — four JVM test classes covering DSP parameter bounds/packing, preset serialization, and overlay/config models.
+- `lintDebug` — Android lint with errors configured to fail CI.
+- `assembleDebug` — CMake/NDK compilation and APK packaging for `arm64-v8a` and `armeabi-v7a`, with the native linker configured for 16 KB page-size compatibility.
 
-Requires JDK 17, Gradle 8.13, Android SDK 37, NDK `28.2.13676358`, and CMake `3.22.1`.
+CI verifies compilation, JVM tests, lint, and APK packaging. It does **not** replace testing on physical Android devices, USB/TRRS loopback hardware, Bluetooth devices, or OEM-specific rooted Audio HALs.
+
+## Build environment
+
+The cloud workflow uses JDK 17, Gradle 9.3.1, Android SDK Platform 37, NDK `28.2.13676358`, and CMake `3.22.1`. No Gradle wrapper JAR is required by the cloud workflow.
+
+For a locally provisioned environment with those tools installed:
 
 ```bash
-gradle testDebugUnitTest lintDebug assembleDebug
+gradle testDebugUnitTest lintDebug assembleDebug -Pandroid.ndkVersion=28.2.13676358
 ```
 
-ABIs built: `arm64-v8a`, `armeabi-v7a` (16 KB page-size aligned).
-Min SDK: API 29 (Android 10) | Target SDK: API 36 (Android 16) | Compile SDK: API 37 (for stable Material 3 Expressive `1.5.0`).
+- Application ID: `com.voxpass.app`
+- Version: `1.0.0` (versionCode `1`)
+- Minimum SDK: API 29 (Android 10)
+- Target SDK: API 36 (Android 16)
+- Compile SDK: API 37
+
+## Source licensing
+
+There is currently no top-level project `LICENSE` file. The repository is publicly viewable, but that alone does not grant permission to copy, modify, or redistribute the VoxPass source. A project license should be added by the maintainers before third parties reuse the source code.

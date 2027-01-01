@@ -2,6 +2,7 @@
 
 #include <android/log.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -208,6 +209,7 @@ int AudioEngine::start(const StreamConfig& config) {
 
     oboe::AudioStream* refStream = outputStream_ ? outputStream_.get() : inputStream_.get();
     updateStreamTelemetry(refStream);
+    lastStreamTelemetryRefresh_ = std::chrono::steady_clock::now();
     running_.store(true, std::memory_order_release);
     telemetry_.running.store(true, std::memory_order_relaxed);
 
@@ -268,7 +270,7 @@ void AudioEngine::updateStreamTelemetry(oboe::AudioStream* activeStream) noexcep
     telemetry_.streamLatencyMs.store(static_cast<float>(std::max(0.0, streamMs)), std::memory_order_relaxed);
 }
 
-oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* oboeStream,
+oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* /*oboeStream*/,
                                                    void* audioData,
                                                    int32_t numFrames) {
     if (!audioData || numFrames <= 0) {
@@ -306,9 +308,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* oboeStream
         }
     }
 
-    if ((callbackCounter_.fetch_add(1, std::memory_order_relaxed) & 7) == 0) {
-        updateStreamTelemetry(oboeStream);
-    }
+    // Stream/latency telemetry is sampled by readTelemetry() off this real-time thread.
     return oboe::DataCallbackResult::Continue;
 }
 
@@ -318,8 +318,25 @@ void AudioEngine::onErrorAfterClose(oboe::AudioStream* /*oboeStream*/, oboe::Res
     telemetry_.running.store(false, std::memory_order_relaxed);
 }
 
-int AudioEngine::readTelemetry(float* outFloats, int maxCount) const noexcept {
+int AudioEngine::readTelemetry(float* outFloats, int maxCount) noexcept {
     if (!outFloats || maxCount < kTelemetryFloatCount) return 0;
+
+    // This JNI method is polled by the foreground service, not by Oboe's
+    // data callback. Oboe specifically advises against calculateLatencyMillis()
+    // from a data callback, so sample stream telemetry here at a modest rate.
+    {
+        std::lock_guard<std::mutex> lock(lifecycleMutex_);
+        const auto now = std::chrono::steady_clock::now();
+        if (running_.load(std::memory_order_acquire) &&
+            now - lastStreamTelemetryRefresh_ >= std::chrono::milliseconds(250)) {
+            oboe::AudioStream* refStream =
+                outputStream_ ? outputStream_.get() : inputStream_.get();
+            if (refStream) {
+                updateStreamTelemetry(refStream);
+            }
+            lastStreamTelemetryRefresh_ = now;
+        }
+    }
 
     const float streamMs = telemetry_.streamLatencyMs.load(std::memory_order_relaxed);
     const float dspMs = telemetry_.dspLatencyMs.load(std::memory_order_relaxed);
@@ -352,6 +369,7 @@ int AudioEngine::readStatusFlags() const noexcept {
 }
 
 void AudioEngine::resetXRunCount() noexcept {
+    std::lock_guard<std::mutex> lock(lifecycleMutex_);
     oboe::AudioStream* ref = outputStream_ ? outputStream_.get() : inputStream_.get();
     if (ref) {
         const auto xRuns = ref->getXRunCount();

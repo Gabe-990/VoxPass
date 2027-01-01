@@ -9,6 +9,7 @@
 
 #include <oboe/Oboe.h>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -58,7 +59,7 @@ public:
         params_.monitorMix.store(enabled, std::memory_order_relaxed);
     }
 
-    int readTelemetry(float* outFloats, int maxCount) const noexcept;
+    int readTelemetry(float* outFloats, int maxCount) noexcept;
     int readStatusFlags() const noexcept;
     void resetXRunCount() noexcept;
 
@@ -95,7 +96,8 @@ private:
 
     std::atomic<bool> running_{false};
     std::atomic<int32_t> xRunBaseline_{0};
-    std::atomic<int32_t> callbackCounter_{0};
+    // Updated only while lifecycleMutex_ is held, from non-real-time code.
+    std::chrono::steady_clock::time_point lastStreamTelemetryRefresh_{};
     RoutingMode currentMode_ = RoutingMode::HardwareLoopback;
     int negotiatedSampleRate_ = 48000;
     int outputChannels_ = 1;

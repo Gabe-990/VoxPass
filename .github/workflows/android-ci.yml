@@ -171,18 +171,32 @@ jobs:
           path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
 
-      - name: Publish latest-debug Pre-Release
+      - name: Publish public VoxPass 1.0.0 release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-debug
-          name: VoxPass Latest Debug Build
-          prerelease: true
-          make_latest: false
+          tag_name: v1.0.0
+          target_commitish: ${{ github.sha }}
+          name: VoxPass 1.0.0
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
           body: |
-            Automated debug build from commit `${{ github.sha }}`.
+            Public VoxPass 1.0.0 release built from commit `${{ github.sha }}`.
 
-            - **ABIs:** `arm64-v8a`, `armeabi-v7a` (16 KB page-size aligned)
+            - **APK type:** Installable Android debug build using the standard Android debug signing configuration. This is not a production-key-signed or Google Play release.
+            - **ABIs:** `arm64-v8a`, `armeabi-v7a` (native linker configured for 16 KB page-size compatibility)
             - **Min SDK:** API 29 (Android 10) | **Target SDK:** API 36 (Android 16)
-            - **Install:** Download `VoxPass-debug.apk` below on your Android device and allow installs from your browser/files app.
+            - **Offline:** The Android app does not request INTERNET permission.
+            - **Routing limitation:** Unrooted Android apps cannot replace another app's microphone input. The root/HAL bridge is a device-specific integration stub.
+            - **Verification:** JVM unit tests, Android lint, and debug APK/NDK build passed in GitHub Actions.
           files: dist/VoxPass-debug.apk
+
+      - name: Remove obsolete latest-debug pre-release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-debug >/dev/null 2>&1; then
+            gh release delete latest-debug --cleanup-tag --yes
+          fi
