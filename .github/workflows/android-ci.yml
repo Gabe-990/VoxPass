@@ -96,13 +96,48 @@ jobs:
           gradle-version: "8.13"
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --stacktrace -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION"
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/test.log"
+          if ! gradle testDebugUnitTest --stacktrace --console=plain -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION" 2>&1 | tee "$LOG"; then
+            grep -E "FAILURE:|What went wrong:|Could not|Execution failed|^e: |error:|FAILED|CMake Error|Unresolved|No matching|requires libraries|compileSdk" "$LOG" | head -n 40 | while IFS= read -r line; do
+              safe="${line//'%'/'%25'}"
+              safe="${safe//$'\r'/}"
+              echo "::error title=testDebugUnitTest::${safe:0:450}"
+            done
+            tail -n 30 "$LOG" | while IFS= read -r line; do
+              safe="${line//'%'/'%25'}"
+              safe="${safe//$'\r'/}"
+              if [ -n "$safe" ]; then echo "::warning title=test-tail::${safe:0:400}"; fi
+            done
+            exit 1
+          fi
 
       - name: Run Android Lint
-        run: gradle lintDebug --stacktrace -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION"
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/lint.log"
+          if ! gradle lintDebug --stacktrace --console=plain -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION" 2>&1 | tee "$LOG"; then
+            grep -E "FAILURE:|What went wrong:|Error:|Execution failed|FAILED" "$LOG" | head -n 40 | while IFS= read -r line; do
+              safe="${line//'%'/'%25'}"
+              safe="${safe//$'\r'/}"
+              echo "::error title=lintDebug::${safe:0:450}"
+            done
+            exit 1
+          fi
 
       - name: Assemble Debug APK
-        run: gradle assembleDebug --stacktrace -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION"
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/assemble.log"
+          if ! gradle assembleDebug --stacktrace --console=plain -Pandroid.ndkVersion="$VOXPASS_NDK_VERSION" 2>&1 | tee "$LOG"; then
+            grep -E "FAILURE:|What went wrong:|Could not|Execution failed|^e: |error:|CMake Error|FAILED|ninja:" "$LOG" | head -n 40 | while IFS= read -r line; do
+              safe="${line//'%'/'%25'}"
+              safe="${safe//$'\r'/}"
+              echo "::error title=assembleDebug::${safe:0:450}"
+            done
+            exit 1
+          fi
 
       - name: Stage VoxPass-debug.apk
         run: |
