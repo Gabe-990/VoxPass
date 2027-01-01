@@ -187,7 +187,6 @@ int AudioEngine::start(const StreamConfig& config) {
 
     // 6. Start streams (input first, drain stale buffer before output starts)
     xRunBaseline_.store(0, std::memory_order_relaxed);
-    callbackCounter_.store(0, std::memory_order_relaxed);
     telemetry_.actualSampleRateHz.store(static_cast<float>(negotiatedSampleRate_), std::memory_order_relaxed);
     telemetry_.xRunCount.store(0, std::memory_order_relaxed);
 
