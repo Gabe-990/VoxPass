@@ -450,7 +450,7 @@ fun ExpandedQuickControlCard(
                             checked = dsp.muted,
                             onCheckedChange = { onToggleMute() },
                             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                            colors = ToggleButtonDefaults.toggleButtonColors(
+                            colors = ToggleButtonDefaults.colors(
                                 checkedContainerColor = MaterialTheme.colorScheme.error,
                                 checkedContentColor = MaterialTheme.colorScheme.onError
                             ),

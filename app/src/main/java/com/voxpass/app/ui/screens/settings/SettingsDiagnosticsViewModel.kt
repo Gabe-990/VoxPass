@@ -77,7 +77,7 @@ class SettingsDiagnosticsViewModel @Inject constructor(
         engineManager.updateEngineSettings(restartIfRunning = true, transform = transform)
     }
 
-    fun resetXRuns() = engineManager.resetXRunCount()
+    fun resetXRuns() = engineManager.resetXRuns()
 
     fun overlaySettingsIntent() = permissionManager.overlaySettingsIntent()
     fun batteryIntent() = permissionManager.batteryOptimizationIntent()
